@@ -1,7 +1,7 @@
 {
-  "name": "noqtat-dam-backend",
+  "name": "wareed-backend",
   "version": "2.0.0",
-  "description": "Blood donation app backend (Node.js, Express, PostgreSQL), aligned with the Flutter app noqtat-dam-frontend",
+  "description": "Wareed (وريد) blood donation app backend (Node.js, Express, PostgreSQL), aligned with wareed-mobile",
   "main": "dist/server.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env dist/server.js",
