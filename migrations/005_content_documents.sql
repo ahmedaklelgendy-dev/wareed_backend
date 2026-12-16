@@ -1,1 +1,0 @@
-CREATE TABLE IF NOT EXISTS content_documents (slug TEXT PRIMARY KEY, document JSONB NOT NULL, version TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());

@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Support;
+
+use Carbon\Carbon;
+
+class Validation
+{
+    public const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+    public const URGENCIES = ['critical', 'within_24h', 'scheduled'];
+    public const MAX_BAGS = 20;
+    public const REPORT_REASONS = ['spam', 'fake', 'abusive', 'sensitive_info', 'other'];
+    public const MAX_NOTIFY_RECIPIENTS = 1000;
+    public const SMS_PER_PHONE_PER_HOUR = 3;
+
+    public static function iso(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        return Carbon::parse($value)->utc()->format('Y-m-d\TH:i:s.v\Z');
+    }
+
+    public static function isStr(mixed $v): bool
+    {
+        return is_string($v) && trim($v) !== '';
+    }
+
+    public static function normalizePhone(mixed $raw): ?string
+    {
+        if (!is_string($raw)) {
+            return null;
+        }
+        $arabicDigits = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩','۰','۱','۲','۳','۴','۵','۶','۷','۸','۹'];
+        $latinDigits  = ['0','1','2','3','4','5','6','7','8','9','0','1','2','3','4','5','6','7','8','9'];
+        $s = str_replace($arabicDigits, $latinDigits, trim($raw));
+        $digits = preg_replace('/[^\d+]/', '', $s);
+        if ($digits === null) {
+            return null;
+        }
+        if (str_starts_with($digits, '+20')) {
+            $digits = '0' . substr($digits, 3);
+        } elseif (str_starts_with($digits, '0020')) {
+            $digits = '0' . substr($digits, 4);
+        } elseif (str_starts_with($digits, '20') && strlen($digits) === 12) {
+            $digits = '0' . substr($digits, 2);
+        }
+        if (preg_match('/^01[0125]\d{8}$/', $digits)) {
+            return $digits;
+        }
+        if (preg_match('/^\+?\d{10,15}$/', $digits)) {
+            return $digits;
+        }
+        return null;
+    }
+
+    public static function parseId(mixed $raw): int
+    {
+        if (!is_numeric($raw) || !preg_match('/^\d+$/', (string) $raw) || (int) $raw < 1) {
+            throw ApiException::validation('invalid id');
+        }
+        return (int) $raw;
+    }
+}
