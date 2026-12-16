@@ -98,7 +98,7 @@ Route::get('/admin/uploads/{filename}', [AdminController::class, 'serveUpload'])
     ->where('filename', '[A-Za-z0-9._-]+');
 
 // Admin API
-Route::prefix('/admin/api')->group(function () {
+Route::prefix('admin/api')->group(function () {
     Route::post('/login', [AdminController::class, 'login'])->middleware('rate.auth');
 
     Route::middleware('admin.only')->group(function () {
@@ -149,3 +149,26 @@ Route::prefix('/admin/api')->group(function () {
         Route::get('/posts', fn (\Illuminate\Http\Request $r) => app(AdminController::class)->listKind($r, 'posts'));
     });
 });
+
+// Admin UI static dashboard (served from resources/admin-ui so /admin/api/* is never shadowed)
+Route::get('/admin/{file?}', function (?string $file = 'index.html') {
+    $safe = basename($file ?: 'index.html');
+    $path = resource_path('admin-ui/' . $safe);
+    if (!is_file($path)) {
+        abort(404);
+    }
+    $mime = match (pathinfo($path, PATHINFO_EXTENSION)) {
+        'html' => 'text/html; charset=utf-8',
+        'css' => 'text/css; charset=utf-8',
+        'js' => 'application/javascript; charset=utf-8',
+        'png' => 'image/png',
+        'jpg', 'jpeg' => 'image/jpeg',
+        'svg' => 'image/svg+xml',
+        default => 'application/octet-stream',
+    };
+    return response()->file($path, [
+        'Content-Type' => $mime,
+        'Content-Security-Policy' => "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'",
+        'X-Content-Type-Options' => 'nosniff',
+    ]);
+})->where('file', '[A-Za-z0-9._-]+');
