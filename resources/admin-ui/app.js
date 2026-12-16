@@ -304,7 +304,7 @@ async function load() {
 async function openDashboard() {
   const user = await api('/profile');
   $('admin-name').textContent = user.name;
-  $('admin-avatar').innerHTML = '<img src="' + esc(user.avatarUrl || '/admin/logo.png') + '" alt="الإدارة">';
+  $('admin-avatar').innerHTML = '<img src="' + esc(user.avatarUrl || '/admin/logo.png?v=2') + '" alt="الإدارة">';
   if ($('boot-loader')) $('boot-loader').hidden = true;
   $('login').hidden = true;
   $('dashboard').hidden = false;
@@ -905,7 +905,7 @@ function fireContactDesktopNotification(payload) {
   const title = latest ? ('رسالة جديدة من ' + (latest.name || 'مستخدم')) : 'رسائل تواصل جديدة';
   const body = latest ? snippet(latest.message, 140) : ('لديك ' + count + ' رسالة غير مقروءة');
   try {
-    const n = new Notification(title, { body, icon: '/admin/logo.png', tag: 'admin-contact', renotify: true });
+    const n = new Notification(title, { body, icon: '/admin/logo.png?v=2', tag: 'admin-contact', renotify: true });
     n.onclick = () => {
       try { window.focus(); } catch (_) {}
       try { n.close(); } catch (_) {}
@@ -958,7 +958,7 @@ async function onNotifBellClick() {
       const res = await Notification.requestPermission();
       if (res === 'granted') {
         setContactSoundEnabled(true);
-        try { new Notification('تم تفعيل الإشعارات', { body: 'سيتم تنبيهك عند وصول رسالة تواصل جديدة.', icon: '/admin/logo.png', tag: 'admin-contact-perm' }).close(); } catch (_) {}
+        try { new Notification('تم تفعيل الإشعارات', { body: 'سيتم تنبيهك عند وصول رسالة تواصل جديدة.', icon: '/admin/logo.png?v=2', tag: 'admin-contact-perm' }).close(); } catch (_) {}
       } else {
         syncNotifBell();
       }
