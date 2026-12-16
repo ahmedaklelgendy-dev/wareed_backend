@@ -249,8 +249,17 @@
         </label>
         <div class="config-grid">
           <div class="field">
-            <label for="ticker-limit">عدد العناصر (1 - 25)</label>
-            <input id="ticker-limit" type="number" min="1" max="25" required value="15" dir="ltr">
+            <label for="ticker-limit">عدد العناصر (0 = مفتوح بدون حد)</label>
+            <input id="ticker-limit" type="number" min="0" value="0" placeholder="0 = مفتوح" dir="ltr">
+          </div>
+          <div class="field">
+            <label for="ticker-period">الفترة الزمنية المعروضة</label>
+            <select id="ticker-period">
+              <option value="all">الكل (جميع الأوقات)</option>
+              <option value="today">اليوم فقط</option>
+              <option value="week">آخر أسبوع (7 أيام)</option>
+              <option value="month">آخر شهر (30 يوم)</option>
+            </select>
           </div>
           <div class="field">
             <label>أنواع المحتوى المعروضة في الشريط</label>

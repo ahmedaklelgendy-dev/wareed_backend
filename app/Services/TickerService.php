@@ -3,33 +3,36 @@
 namespace App\Services;
 
 use App\Support\Validation;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class TickerService
 {
     private const ALL_PARTS = ['pledges', 'donations', 'posts'];
-    private const MAX_LIMIT = 25;
+    public const VALID_PERIODS = ['all', 'today', 'week', 'month'];
 
     public function __construct(private readonly LocationsService $locations) {}
 
     public function getSettings(): array
     {
         try {
-            $row = DB::table('app_config')->where('id', 1)->first(['ticker_enabled', 'ticker_limit', 'ticker_source']);
+            $row = DB::table('app_config')->where('id', 1)->first(['ticker_enabled', 'ticker_limit', 'ticker_source', 'ticker_period']);
             if ($row) {
                 $sources = self::parseSources($row->ticker_source) ?? self::ALL_PARTS;
-                $limit = is_numeric($row->ticker_limit) ? min(25, max(1, (int) $row->ticker_limit)) : 15;
+                $limit = is_numeric($row->ticker_limit) ? max(0, (int) $row->ticker_limit) : 0;
+                $period = self::parsePeriod($row->ticker_period ?? 'all') ?? 'all';
                 return [
                     'enabled' => (bool) $row->ticker_enabled,
                     'limit' => $limit,
                     'source' => count($sources) === count(self::ALL_PARTS) ? 'all' : implode(',', $sources),
                     'sources' => $sources,
+                    'period' => $period,
                 ];
             }
         } catch (\Throwable) {
         }
-        return ['enabled' => true, 'limit' => 15, 'source' => 'all', 'sources' => self::ALL_PARTS];
+        return ['enabled' => true, 'limit' => 0, 'source' => 'all', 'sources' => self::ALL_PARTS, 'period' => 'all'];
     }
 
     public function updateSettings(array $input): array
@@ -38,18 +41,28 @@ class TickerService
         $nextSources = (isset($input['sources']) ? self::parseSources($input['sources']) : null)
             ?? (isset($input['source']) ? self::parseSources($input['source']) : null)
             ?? $current['sources'];
+        $nextPeriod = array_key_exists('period', $input)
+            ? (self::parsePeriod($input['period']) ?? $current['period'])
+            : $current['period'];
+
+        $nextLimit = $current['limit'];
+        if (array_key_exists('limit', $input)) {
+            $nextLimit = ($input['limit'] === null || $input['limit'] === '') ? 0 : max(0, (int) $input['limit']);
+        }
 
         $next = [
             'enabled' => array_key_exists('enabled', $input) ? (bool) $input['enabled'] : $current['enabled'],
-            'limit' => isset($input['limit']) ? min(25, max(1, (int) $input['limit'])) : $current['limit'],
+            'limit' => $nextLimit,
             'source' => count($nextSources) === count(self::ALL_PARTS) ? 'all' : implode(',', $nextSources),
             'sources' => $nextSources,
+            'period' => $nextPeriod,
         ];
 
         DB::table('app_config')->updateOrInsert(['id' => 1], [
             'ticker_enabled' => $next['enabled'],
             'ticker_limit' => $next['limit'],
             'ticker_source' => $next['source'],
+            'ticker_period' => $next['period'],
             'updated_at' => now(),
         ]);
 
@@ -60,33 +73,44 @@ class TickerService
     public function recent(?string $limitParam, string $lang = 'ar'): array
     {
         $cfg = $this->getSettings();
-        $parsed = is_numeric($limitParam) && (int) $limitParam > 0 ? (int) $limitParam : $cfg['limit'];
-        $size = min($cfg['limit'], min(self::MAX_LIMIT, max(1, $parsed)));
-        $cacheKey = "ticker:{$lang}:{$cfg['source']}:{$size}:" . ($cfg['enabled'] ? '1' : '0');
+        $reqLimit = ($limitParam !== null && is_numeric($limitParam) && (int) $limitParam > 0) ? (int) $limitParam : null;
+        // 0 means unlimited (open); if both admin limit and request limit are set, honor the smaller one
+        if ($cfg['limit'] === 0) {
+            $size = $reqLimit ?? 0;
+        } else {
+            $size = $reqLimit !== null ? min($cfg['limit'], $reqLimit) : $cfg['limit'];
+        }
 
-        return Cache::remember($cacheKey, 60, function () use ($cfg, $size, $lang) {
+        $period = $cfg['period'];
+        $cacheKey = "ticker:{$lang}:{$cfg['source']}:{$period}:{$size}:" . ($cfg['enabled'] ? '1' : '0');
+
+        return Cache::remember($cacheKey, 60, function () use ($cfg, $size, $lang, $period) {
             $items = [];
             if ($cfg['enabled']) {
+                $since = $this->periodStart($period);
                 if (in_array('pledges', $cfg['sources'], true)) {
-                    $items = array_merge($items, $this->pledges($size, $lang));
+                    $items = array_merge($items, $this->pledges($size, $lang, $since));
                 }
                 if (in_array('donations', $cfg['sources'], true)) {
-                    $items = array_merge($items, $this->donations($size, $lang));
+                    $items = array_merge($items, $this->donations($size, $lang, $since));
                 }
                 if (in_array('posts', $cfg['sources'], true)) {
-                    $items = array_merge($items, $this->communityPosts($size, $lang));
+                    $items = array_merge($items, $this->communityPosts($size, $lang, $since));
                 }
                 usort($items, function ($a, $b) {
                     $cmp = strcmp((string) ($b['donatedAt'] ?? ''), (string) ($a['donatedAt'] ?? ''));
                     return $cmp !== 0 ? $cmp : ($b['id'] <=> $a['id']);
                 });
-                $items = array_slice($items, 0, $size);
+                if ($size > 0) {
+                    $items = array_slice($items, 0, $size);
+                }
             }
             return [
                 'enabled' => $cfg['enabled'],
                 'limit' => $cfg['limit'],
                 'source' => $cfg['source'],
                 'sources' => $cfg['sources'],
+                'period' => $period,
                 'items' => array_values($items),
             ];
         });
@@ -95,6 +119,15 @@ class TickerService
     public function invalidate(): void
     {
         Cache::flush();
+    }
+
+    public static function parsePeriod(mixed $raw): ?string
+    {
+        if (!is_string($raw)) {
+            return null;
+        }
+        $val = strtolower(trim($raw));
+        return in_array($val, self::VALID_PERIODS, true) ? $val : null;
     }
 
     public static function parseSources(mixed $raw): ?array
@@ -122,22 +155,37 @@ class TickerService
         return array_values(array_filter(self::ALL_PARTS, fn ($p) => in_array($p, $parts, true)));
     }
 
-    private function pledges(int $size, string $lang): array
+    private function periodStart(string $period): ?Carbon
     {
-        $rows = DB::table('pledges as pl')
+        return match ($period) {
+            'today' => now()->startOfDay(),
+            'week' => now()->subDays(7),
+            'month' => now()->subDays(30),
+            default => null,
+        };
+    }
+
+    private function pledges(int $size, string $lang, ?Carbon $since): array
+    {
+        $query = DB::table('pledges as pl')
             ->join('posts as p', fn ($j) => $j->on('p.id', '=', 'pl.post_id')->where('p.type', '=', 'blood_request'))
             ->join('users as u', 'u.id', '=', 'pl.donor_id')
             ->where('pl.status', 'donated')
             ->where('pl.show_in_ticker', true)
+            ->when($since !== null, fn ($q) => $q->where('pl.updated_at', '>=', $since))
             ->orderByDesc('pl.updated_at')
-            ->orderByDesc('pl.post_id')
-            ->limit($size)
-            ->get([
-                'pl.post_id as id', 'u.name as donor_name', 'u.blood_type as donor_blood_type',
-                'u.governorate_id as donor_governorate_id', 'u.district_id as donor_district_id',
-                'p.governorate_id as request_governorate_id', 'p.district_id as request_district_id',
-                'p.hospital_name', 'pl.updated_at as donated_at',
-            ]);
+            ->orderByDesc('pl.post_id');
+
+        if ($size > 0) {
+            $query->limit($size);
+        }
+
+        $rows = $query->get([
+            'pl.post_id as id', 'u.name as donor_name', 'u.blood_type as donor_blood_type',
+            'u.governorate_id as donor_governorate_id', 'u.district_id as donor_district_id',
+            'p.governorate_id as request_governorate_id', 'p.district_id as request_district_id',
+            'p.hospital_name', 'pl.updated_at as donated_at',
+        ]);
 
         return $rows->map(fn ($r) => [
             'id' => (int) $r->id,
@@ -150,16 +198,21 @@ class TickerService
         ])->all();
     }
 
-    private function donations(int $size, string $lang): array
+    private function donations(int $size, string $lang, ?Carbon $since): array
     {
-        $rows = DB::table('donation_receipts as r')
+        $query = DB::table('donation_receipts as r')
             ->join('donation_cases as c', 'c.id', '=', 'r.donation_id')
             ->join('users as u', 'u.id', '=', 'r.user_id')
             ->where('c.show_in_ticker', true)
+            ->when($since !== null, fn ($q) => $q->where('r.created_at', '>=', $since))
             ->orderByDesc('r.created_at')
-            ->orderByDesc('r.id')
-            ->limit($size)
-            ->get(['r.id', 'u.name as donor_name', 'c.title as case_title', 'c.governorate_id', 'r.created_at as donated_at']);
+            ->orderByDesc('r.id');
+
+        if ($size > 0) {
+            $query->limit($size);
+        }
+
+        $rows = $query->get(['r.id', 'u.name as donor_name', 'c.title as case_title', 'c.governorate_id', 'r.created_at as donated_at']);
 
         return $rows->map(fn ($r) => [
             'id' => (int) $r->id,
@@ -172,18 +225,23 @@ class TickerService
         ])->all();
     }
 
-    private function communityPosts(int $size, string $lang): array
+    private function communityPosts(int $size, string $lang, ?Carbon $since): array
     {
-        $rows = DB::table('posts as p')
+        $query = DB::table('posts as p')
             ->join('users as u', 'u.id', '=', 'p.author_id')
             ->where('p.type', 'normal')
             ->where('p.status', 'open')
             ->whereNotNull('p.text')
             ->where('p.text', '<>', '')
+            ->when($since !== null, fn ($q) => $q->where('p.created_at', '>=', $since))
             ->orderByDesc('p.created_at')
-            ->orderByDesc('p.id')
-            ->limit($size)
-            ->get(['p.id', 'u.name as author_name', 'p.text', 'u.governorate_id', 'u.district_id', 'p.created_at']);
+            ->orderByDesc('p.id');
+
+        if ($size > 0) {
+            $query->limit($size);
+        }
+
+        $rows = $query->get(['p.id', 'u.name as author_name', 'p.text', 'u.governorate_id', 'u.district_id', 'p.created_at']);
 
         return $rows->map(fn ($r) => [
             'id' => (int) $r->id,

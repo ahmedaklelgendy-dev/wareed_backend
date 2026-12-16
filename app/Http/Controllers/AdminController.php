@@ -94,14 +94,20 @@ class AdminController
     public function updateTickerSettings(Request $request)
     {
         $body = $request->all();
-        if (!array_key_exists('enabled', $body) && !array_key_exists('limit', $body) && !array_key_exists('source', $body) && !array_key_exists('sources', $body)) {
+        if (!array_key_exists('enabled', $body) && !array_key_exists('limit', $body) && !array_key_exists('source', $body) && !array_key_exists('sources', $body) && !array_key_exists('period', $body)) {
             throw ApiException::validation('nothing to update');
+        }
+        if (array_key_exists('limit', $body) && $body['limit'] !== null && $body['limit'] !== '' && (!is_numeric($body['limit']) || (int) $body['limit'] < 0)) {
+            throw ApiException::validation('invalid ticker limit');
         }
         if (array_key_exists('source', $body) && TickerService::parseSources($body['source']) === null) {
             throw ApiException::validation('invalid ticker source');
         }
         if (array_key_exists('sources', $body) && TickerService::parseSources($body['sources']) === null) {
             throw ApiException::validation('invalid ticker source');
+        }
+        if (array_key_exists('period', $body) && TickerService::parsePeriod($body['period']) === null) {
+            throw ApiException::validation('invalid ticker period');
         }
         return response()->json($this->ticker->updateSettings($body));
     }

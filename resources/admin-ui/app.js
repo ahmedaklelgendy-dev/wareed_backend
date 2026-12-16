@@ -242,7 +242,8 @@ async function load() {
       if (current !== generation) return;
       const srcs = Array.isArray(t.sources) ? t.sources : ['pledges', 'donations', 'posts'];
       $('ticker-enabled').checked = Boolean(t.enabled);
-      $('ticker-limit').value = String(t.limit ?? 15);
+      $('ticker-limit').value = String(t.limit ?? 0);
+      $('ticker-period').value = t.period || 'all';
       $('ticker-src-pledges').checked = srcs.includes('pledges');
       $('ticker-src-donations').checked = srcs.includes('donations');
       $('ticker-src-posts').checked = srcs.includes('posts');
@@ -760,9 +761,12 @@ $('ticker-form').onsubmit = async (event) => {
       btn.disabled = false;
       return;
     }
+    const rawLimit = $('ticker-limit').value.trim();
+    const limit = rawLimit === '' ? 0 : Number(rawLimit);
     await api('/ticker-settings', {
       enabled: $('ticker-enabled').checked,
-      limit: Number($('ticker-limit').value),
+      limit,
+      period: $('ticker-period').value,
       sources
     }, 'PATCH');
     statusEl.textContent = 'تم حفظ إعدادات شريط المتبرعين بنجاح.';
