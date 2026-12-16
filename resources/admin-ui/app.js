@@ -940,7 +940,6 @@ function startContactPoll() {
   stopContactPoll();
   lastUnreadContact = null;
   pollUnreadContact({ showInitialToast: true });
-  contactPollTimer = setInterval(() => pollUnreadContact({}), CONTACT_POLL_MS);
 }
 function stopContactPoll() {
   if (contactPollTimer) { clearInterval(contactPollTimer); contactPollTimer = null; }
