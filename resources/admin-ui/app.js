@@ -79,10 +79,51 @@ function showDetails(row) {
   }
   $('details').showModal();
 }
+function showShimmer(targetView) {
+  if (targetView === 'overview' && $('stats')) {
+    $('stats').innerHTML = Array.from({ length: 4 }, () =>
+      '<div class="shimmer-stat" aria-hidden="true">' +
+        '<span class="shimmer-box shimmer-circle"></span>' +
+        '<div class="shimmer-lines">' +
+          '<span class="shimmer-box" style="height:12px;width:55%"></span>' +
+          '<span class="shimmer-box" style="height:22px;width:40%"></span>' +
+          '<span class="shimmer-box" style="height:10px;width:72%"></span>' +
+        '</div>' +
+      '</div>'
+    ).join('');
+  } else if (targetView === 'app-config' || targetView === 'ticker-settings') {
+    const panel = $(targetView);
+    if (panel) panel.classList.add('is-loading');
+  } else if (targetView === 'contact' && $('contact-list')) {
+    $('contact-list').innerHTML = Array.from({ length: 4 }, () =>
+      '<div class="shimmer-card-item" aria-hidden="true">' +
+        '<span class="shimmer-box" style="height:14px;width:45%"></span>' +
+        '<span class="shimmer-box" style="height:12px;width:85%"></span>' +
+      '</div>'
+    ).join('');
+  } else if (targetView === 'locations' && $('gov-list')) {
+    $('gov-list').innerHTML = Array.from({ length: 5 }, () =>
+      '<div class="shimmer-card-item" aria-hidden="true">' +
+        '<span class="shimmer-box" style="height:14px;width:65%"></span>' +
+        '<span class="shimmer-box" style="height:11px;width:40%"></span>' +
+      '</div>'
+    ).join('');
+  } else if ($('table-body')) {
+    const colCount = targetView === 'posts' ? 5 : 6;
+    $('table-body').innerHTML = Array.from({ length: 6 }, () =>
+      '<tr class="shimmer-row" aria-hidden="true">' +
+        Array.from({ length: colCount }, (_, i) =>
+          '<td><span class="shimmer-box shimmer-cell ' + (i === 0 ? 'sm' : i === 2 ? 'lg' : '') + '"></span></td>'
+        ).join('') +
+      '</tr>'
+    ).join('');
+  }
+}
 async function load() {
   const current = ++generation;
-  busy = true; $('refresh').disabled = true; $('notice').className = ''; $('notice').textContent = 'جاري تحميل البيانات…';
+  busy = true; $('refresh').disabled = true; $('notice').className = ''; $('notice').textContent = '';
   $('previous').disabled = true; $('next').disabled = true;
+  showShimmer(view);
   try {
     if (view === 'overview') {
       const [statsRes, contactRes, openReqRes, postsRes] = await Promise.allSettled([
@@ -299,7 +340,7 @@ async function load() {
     }
     $('notice').textContent = '';
   } catch (err) { if (current === generation) { $('notice').textContent = err.message; $('notice').className = 'error'; } }
-  finally { if (current === generation) { busy = false; $('refresh').disabled = false; $('previous').disabled = !history.length; $('next').disabled = !nextBefore; } }
+  finally { if (current === generation) { busy = false; $('refresh').disabled = false; $('previous').disabled = !history.length; $('next').disabled = !nextBefore; $('app-config')?.classList.remove('is-loading'); $('ticker-settings')?.classList.remove('is-loading'); } }
 }
 async function openDashboard() {
   const user = await api('/profile');
