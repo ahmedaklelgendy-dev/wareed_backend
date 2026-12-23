@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\JwtAuthenticate;
+use App\Http\Middleware\RateLimitAction;
 use App\Http\Middleware\RateLimitAuth;
 use App\Http\Middleware\RequireAdmin;
 use App\Support\ApiException;
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'jwt.auth' => JwtAuthenticate::class,
             'admin.only' => RequireAdmin::class,
             'rate.auth' => RateLimitAuth::class,
+            'rate.action' => RateLimitAction::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

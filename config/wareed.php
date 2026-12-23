@@ -1,7 +1,10 @@
 <?php
 
 return [
-    'jwt_secret' => env('JWT_SECRET', 'change-me-to-a-long-random-string'),
+    // No default: SecurityService fails closed when JWT_SECRET is unset/empty.
+    'jwt_secret' => env('JWT_SECRET'),
+    'admin_username' => env('ADMIN_USERNAME'),
+    'admin_password' => env('ADMIN_PASSWORD'),
     'admin_user_ids' => array_values(array_filter(
         array_map('intval', explode(',', (string) env('ADMIN_USER_IDS', ''))),
         fn (int $id) => $id > 0

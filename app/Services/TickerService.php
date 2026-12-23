@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\DB;
 class TickerService
 {
     private const ALL_PARTS = ['pledges', 'donations', 'posts'];
+    private const MAX_ITEMS = 100;
+    private const VERSION_KEY = 'ticker:version';
     public const VALID_PERIODS = ['all', 'today', 'week', 'month'];
 
     public function __construct(private readonly LocationsService $locations) {}
@@ -74,15 +76,18 @@ class TickerService
     {
         $cfg = $this->getSettings();
         $reqLimit = ($limitParam !== null && is_numeric($limitParam) && (int) $limitParam > 0) ? (int) $limitParam : null;
-        // 0 means unlimited (open); if both admin limit and request limit are set, honor the smaller one
+        // Admin limit 0 means "no admin limit"; the hard cap below still
+        // applies so a request can never pull the whole table into memory.
         if ($cfg['limit'] === 0) {
-            $size = $reqLimit ?? 0;
+            $size = $reqLimit ?? self::MAX_ITEMS;
         } else {
             $size = $reqLimit !== null ? min($cfg['limit'], $reqLimit) : $cfg['limit'];
         }
+        $size = max(1, min($size, self::MAX_ITEMS));
 
         $period = $cfg['period'];
-        $cacheKey = "ticker:{$lang}:{$cfg['source']}:{$period}:{$size}:" . ($cfg['enabled'] ? '1' : '0');
+        $version = (int) Cache::get(self::VERSION_KEY, 0);
+        $cacheKey = "ticker:v{$version}:{$lang}:{$cfg['source']}:{$period}:{$size}:" . ($cfg['enabled'] ? '1' : '0');
 
         return Cache::remember($cacheKey, 60, function () use ($cfg, $size, $lang, $period) {
             $items = [];
@@ -118,7 +123,9 @@ class TickerService
 
     public function invalidate(): void
     {
-        Cache::flush();
+        // Bump the ticker cache version only. Flushing the whole cache
+        // would also reset the auth/action rate limiters that share it.
+        Cache::forever(self::VERSION_KEY, ((int) Cache::get(self::VERSION_KEY, 0)) + 1);
     }
 
     public static function parsePeriod(mixed $raw): ?string

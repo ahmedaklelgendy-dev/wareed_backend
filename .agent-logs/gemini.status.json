@@ -1,9 +1,9 @@
 ﻿{
     "agent":  "gemini",
-    "task":  "Continue setting up D:\\js\\noqtat-dam-backend locally on Windows. Portable PostgreSQL 16.16 is already downloaded and initialized at C:\\Users\\Ahmed\\AppData\\Local\\noqtat-pg\\pgsql with data dir C:\\Users\\Ahmed\\AppData\\Local\\noqtat-pg\\data (matching .env: user=postgres host=localhost port=5432 db=noqtat_dam). Do the remaining steps: 1) Check if Postgres is running on port 5432; if not, start it with C:\\Users\\Ahmed\\AppData\\Local\\noqtat-pg\\pgsql\\bin\\pg_ctl.exe -D C:\\Users\\Ahmed\\AppData\\Local\\noqtat-pg\\data -l C:\\Users\\Ahmed\\AppData\\Local\\noqtat-pg\\postgres.log start. 2) Ensure database noqtat_dam exists and apply schema.sql (verify tables afterwards). 3) Verify node_modules in D:\\js\\noqtat-dam-backend and run npm install if missing/incomplete. 4) Check .env keys against .env.example without printing secrets to see if any other service or env var is missing. 5) Run build/typecheck if defined in package.json, and briefly start the backend server to verify it boots and connects to PostgreSQL cleanly (then stop the Node server process so the command exits cleanly; keep Postgres running). 6) Print a concise summary of everything installed, verified, and the exact commands to run Postgres and the backend.",
-    "status":  "Running",
-    "errorType":  null,
-    "exitCode":  null,
-    "started":  "2026-12-14T13:31:18.5839964+02:00",
-    "duration":  "0s"
+    "task":  "Read-only inspection (do NOT edit any files): Inspect this Node.js backend project thoroughly (package.json, .env.example, prisma/db schema, routes, controllers, services, middleware, sockets, cron/schedulers, queues, file uploads, auth, external services). Output a concise structured summary of: 1) Framework \u0026 runtime stack, 2) Database \u0026 PostgreSQL-specific features (UUID, JSONB, PostGIS, enums, triggers, etc.), 3) Real-time / WebSockets / SSE / Queues / Cron jobs, 4) File storage / image processing, 5) Auth \u0026 security (JWT, OAuth, CORS, rate limit), 6) External integrations (Firebase/FCM, SMTP, SMS, S3, Payment, Redis, etc.), 7) Approximate count of models/tables and API routes. This will be used to determine server requirements for migrating to PHP Laravel.",
+    "status":  "Quota Failover",
+    "errorType":  "quota",
+    "exitCode":  1,
+    "started":  "2026-12-16T14:43:56.5889463+02:00",
+    "duration":  "31s"
 }

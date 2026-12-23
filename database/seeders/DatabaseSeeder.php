@@ -37,7 +37,14 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        // 2. Seed realistic Egyptian users (password for all demo accounts: 12345678)
+        // Demo users/requests below are local-only: never create known-
+        // password accounts outside local/testing. Hospitals and locations
+        // above are the production-safe part of this seeder.
+        if (!app()->environment(['local', 'testing'])) {
+            return;
+        }
+
+        // 2. Seed realistic Egyptian demo users (local/testing only)
         $pw = $security->hashPassword('12345678');
         $demoUsers = [
             ['name' => 'أحمد ياسر', 'phone' => '01012345678', 'blood_type' => 'O+', 'governorate_id' => 'EG01', 'district_id' => 'EG0126', 'donations_count' => 4],

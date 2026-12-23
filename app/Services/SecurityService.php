@@ -118,7 +118,12 @@ class SecurityService
 
     private function secret(): string
     {
-        return (string) config('wareed.jwt_secret');
+        $secret = trim((string) config('wareed.jwt_secret'));
+        // Fail closed: never sign or verify with an empty or placeholder secret.
+        if ($secret === '' || $secret === 'change-me-to-a-long-random-string') {
+            throw new ApiException('server misconfigured', 503);
+        }
+        return $secret;
     }
 
     private function parseTtl(string $value, int $fallback): int

@@ -36,13 +36,22 @@ class AdminController
             throw ApiException::unauthorized('invalid credentials');
         }
 
-        $adminUser = trim((string) env('ADMIN_USERNAME', 'admin'));
-        $adminPass = (string) env('ADMIN_PASSWORD', '123456');
-        if ($identifier === $adminUser && $password === $adminPass) {
-            return response()->json([
-                'token' => $this->security->signAdminToken($adminUser),
-                'name' => $adminUser,
-            ]);
+        // Fail closed: no default admin credentials. Username login only
+        // works when both values are configured on the server.
+        $adminUser = trim((string) config('wareed.admin_username'));
+        $adminPass = (string) config('wareed.admin_password');
+        if ($adminUser !== '' && $adminPass !== '') {
+            $userOk = hash_equals($adminUser, $identifier);
+            $passOk = hash_equals($adminPass, $password);
+            if ($userOk && $passOk) {
+                return response()->json([
+                    'token' => $this->security->signAdminToken($adminUser),
+                    'name' => $adminUser,
+                ]);
+            }
+        } elseif (empty(config('wareed.admin_user_ids'))) {
+            // No admin login method is configured at all.
+            throw new ApiException('server misconfigured', 503);
         }
 
         $phone = Validation::normalizePhone($identifier);
@@ -262,6 +271,12 @@ class AdminController
     public function createDonation(Request $request)
     {
         $b = $request->all();
+        foreach (['goalAmount', 'collectedAmount', 'donorsCount'] as $field) {
+            if (array_key_exists($field, $b) && $b[$field] !== null
+                && (!is_numeric($b[$field]) || (float) $b[$field] < 0)) {
+                throw ApiException::validation('invalid ' . $field);
+            }
+        }
         $lang = Messages::langOf($request);
         $id = DB::table('donation_cases')->insertGetId([
             'title' => trim((string) ($b['title'] ?? '')),
@@ -331,9 +346,20 @@ class AdminController
             'transferType' => 'transfer_type', 'transferLabel' => 'transfer_label', 'transferNumber' => 'transfer_number',
             'showInTicker' => 'show_in_ticker', 'status' => 'status',
         ];
+        foreach (['goalAmount', 'collectedAmount', 'donorsCount'] as $field) {
+            if (array_key_exists($field, $b)
+                && (!is_numeric($b[$field]) || (float) $b[$field] < 0)) {
+                throw ApiException::validation('invalid ' . $field);
+            }
+        }
+        if (array_key_exists('status', $b) && !in_array($b['status'], ['active', 'completed'], true)) {
+            throw ApiException::validation('invalid status');
+        }
         foreach ($map as $in => $col) {
             if (array_key_exists($in, $b)) {
-                $data[$col] = $b[$in];
+                $data[$col] = in_array($in, ['goalAmount', 'collectedAmount', 'donorsCount'], true)
+                    ? (int) $b[$in]
+                    : $b[$in];
             }
         }
         if (($b['status'] ?? null) === 'completed' && $prev->completed_at === null) {
@@ -493,7 +519,7 @@ class AdminController
 
         $items = array_map(function ($row) {
             $arr = (array) $row;
-            unset($arr['password_hash']);
+            unset($arr['password_hash'], $arr['fcm_token']);
             $loc = $this->locations->describe($row->governorate_id ?? null, $row->district_id ?? null);
             $arr['governorate_name'] = $loc['governorate']['ar'] ?? null;
             $arr['district_name'] = $loc['district']['ar'] ?? null;
@@ -510,10 +536,17 @@ class AdminController
     public function serveUpload(string $filename)
     {
         $safe = basename($filename);
+        $types = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
+        $ext = strtolower(pathinfo($safe, PATHINFO_EXTENSION));
         $path = $this->upload->dir() . DIRECTORY_SEPARATOR . $safe;
-        if (!is_file($path)) {
+        if (!isset($types[$ext]) || !is_file($path)) {
             throw ApiException::notFound('route not found');
         }
-        return response()->file($path);
+        return response()->file($path, [
+            'Content-Type' => $types[$ext],
+            'Content-Disposition' => 'inline; filename="' . $safe . '"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+        ]);
     }
 }

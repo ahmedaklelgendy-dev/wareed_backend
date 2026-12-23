@@ -10,7 +10,6 @@ use App\Support\ApiException;
 use App\Support\Pagination;
 use App\Support\Serializers;
 use App\Support\Validation;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -80,15 +79,8 @@ class ProfileController
             }
             $data['notifications_enabled'] = $body['notificationsEnabled'];
         }
-        if (array_key_exists('lastDonationAt', $body)) {
-            $data['last_donation_at'] = $body['lastDonationAt'] === null ? null : Carbon::parse($body['lastDonationAt']);
-        }
-        if (array_key_exists('donationsCount', $body)) {
-            if (!is_int($body['donationsCount']) || $body['donationsCount'] < 0) {
-                throw ApiException::validation('invalid donationsCount');
-            }
-            $data['donations_count'] = $body['donationsCount'];
-        }
+        // donationsCount / lastDonationAt are server-owned reputation data:
+        // silently ignore any client-supplied values.
 
         if (empty($data)) {
             throw ApiException::validation('nothing to update');

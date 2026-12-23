@@ -45,7 +45,7 @@ Route::middleware('jwt.auth')->group(function () {
     Route::patch('/fcm-token', [ProfileController::class, 'updateFcmToken']);
     Route::get('/profile', [ProfileController::class, 'show']);
     Route::patch('/profile', [ProfileController::class, 'update']);
-    Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar']);
+    Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->middleware('rate.action:upload,10,60');
     Route::delete('/profile/avatar', [ProfileController::class, 'removeAvatar']);
     Route::post('/profile/change-password', [ProfileController::class, 'changePassword']);
     Route::get('/profile/donations', [ProfileController::class, 'donations']);
@@ -56,18 +56,18 @@ Route::middleware('jwt.auth')->group(function () {
 
     // Blood requests & pledges
     Route::get('/pledges/mine', [RequestsController::class, 'myPledges']);
-    Route::post('/requests', [RequestsController::class, 'store']);
+    Route::post('/requests', [RequestsController::class, 'store'])->middleware('rate.action:request-create,5,60');
     Route::get('/requests', [RequestsController::class, 'index']);
     Route::get('/requests/mine', [RequestsController::class, 'mine']);
     Route::get('/requests/{id}', [RequestsController::class, 'show']);
     Route::patch('/requests/{id}', [RequestsController::class, 'update']);
     Route::delete('/requests/{id}', [RequestsController::class, 'destroy']);
     Route::get('/requests/{id}/pledges', [RequestsController::class, 'pledges']);
-    Route::post('/requests/{id}/pledge', [RequestsController::class, 'pledge']);
-    Route::patch('/requests/{id}/pledge', [RequestsController::class, 'changePledge']);
+    Route::post('/requests/{id}/pledge', [RequestsController::class, 'pledge'])->middleware('rate.action:pledge,30,60');
+    Route::patch('/requests/{id}/pledge', [RequestsController::class, 'changePledge'])->middleware('rate.action:pledge-change,30,60');
 
     // Community posts & reactions
-    Route::post('/posts', [PostsController::class, 'store']);
+    Route::post('/posts', [PostsController::class, 'store'])->middleware('rate.action:post-create,10,60');
     Route::get('/posts', [PostsController::class, 'index']);
     Route::get('/posts/{id}', [PostsController::class, 'show']);
     Route::patch('/posts/{id}', [PostsController::class, 'update']);
@@ -75,8 +75,8 @@ Route::middleware('jwt.auth')->group(function () {
     Route::put('/posts/{id}/reaction', [PostsController::class, 'react']);
 
     // Reports
-    Route::post('/posts/{id}/report', [ReportsController::class, 'store']);
-    Route::post('/requests/{id}/report', [ReportsController::class, 'store']);
+    Route::post('/posts/{id}/report', [ReportsController::class, 'store'])->middleware('rate.action:report,20,60');
+    Route::post('/requests/{id}/report', [ReportsController::class, 'store'])->middleware('rate.action:report,20,60');
 
     // Notifications
     Route::get('/notifications', [NotificationsController::class, 'index']);
@@ -86,10 +86,10 @@ Route::middleware('jwt.auth')->group(function () {
     Route::get('/donations', [DonationsController::class, 'index']);
     Route::get('/donations/recent-ticker', [DonationsController::class, 'ticker']);
     Route::get('/donations/{id}', [DonationsController::class, 'show']);
-    Route::post('/donations/{id}/receipt', [DonationsController::class, 'addReceipt']);
+    Route::post('/donations/{id}/receipt', [DonationsController::class, 'addReceipt'])->middleware('rate.action:upload,10,60');
 
     // Contact
-    Route::post('/contact', [ContactController::class, 'store']);
+    Route::post('/contact', [ContactController::class, 'store'])->middleware('rate.action:contact,5,60');
     Route::get('/contact/mine', [ContactController::class, 'mine']);
 });
 

@@ -1,9 +1,9 @@
 ﻿{
     "agent":  "opencode",
-    "task":  "Enhance Admin Dashboard notifications for Contact Us in d:\\js\\noqtat-dam-backend. Requirements: 1) In src/modules/contact/contact.repository.ts and contact.service.ts, extend unreadCount() or add latestUnread so GET /admin/api/contact/unread-count returns { unread: number, latest: { id, name, message } | null } (keep unread field intact for backward compatibility; avoid trim() in SQL because pg-mem does not support it). 2) In admin-ui/index.html, admin-ui/style.css, and admin-ui/app.js (respect strict CSP style-src self - NO inline style attributes anywhere in HTML; bump style.css and app.js ?v= query param): a) Position #admin-toast at the bottom-left corner (bottom: 20px; left: 20px; z-index: 9999) as a rich notification card with icon, title, sender name and message snippet (or unread count), click-to-open contact section, and a close X button (stays 10s unless dismissed). Show it whenever unread count increases during polling (poll every 10s), AND once on initial boot if unread \u003e 0. b) Add a compact bell button in the dashboard topbar/header to enable Browser Desktop Notifications (Notification.requestPermission) and sound toggle, reflecting granted/default/denied state. c) When unread increases during polling: show the bottom-corner toast, play a gentle Web Audio API chime (no external audio files), and if Notification.permission is granted fire new Notification with icon logo.png and onclick focusing the window and opening the contact section. d) Update document.title to include (N) prefix when unread \u003e 0. 3) Verify with node --check admin-ui/app.js, npm run typecheck, and npm test.",
-    "status":  "Failed",
-    "errorType":  "timeout",
-    "exitCode":  "-1",
-    "started":  "2026-12-15T14:12:43.4692894+02:00",
-    "duration":  "622s"
+    "task":  "Read-only inspection (do NOT edit any files): Inspect this Node.js backend project thoroughly (package.json, .env.example, prisma/db schema, routes, controllers, services, middleware, sockets, cron/schedulers, queues, file uploads, auth, external services). Output a concise structured summary of: 1) Framework \u0026 runtime stack, 2) Database \u0026 PostgreSQL-specific features (UUID, JSONB, PostGIS, enums, triggers, etc.), 3) Real-time / WebSockets / SSE / Queues / Cron jobs, 4) File storage / image processing, 5) Auth \u0026 security (JWT, OAuth, CORS, rate limit), 6) External integrations (Firebase/FCM, SMTP, SMS, S3, Payment, Redis, etc.), 7) Approximate count of models/tables and API routes. This will be used to determine server requirements for migrating to PHP Laravel.",
+    "status":  "Quota Failover",
+    "errorType":  "quota",
+    "exitCode":  0,
+    "started":  "2026-12-16T14:38:33.9823739+02:00",
+    "duration":  "142s"
 }

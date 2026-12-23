@@ -327,7 +327,8 @@ class RequestsController
         $format = fn ($list) => collect($list)->map(fn ($p) => [
             'donorId' => (int) $p->donor_id,
             'donorName' => $p->name,
-            'donorPhone' => $p->phone,
+            // A cancelled pledge no longer exposes the donor's phone.
+            'donorPhone' => $p->status === 'cancelled' ? null : $p->phone,
             'bloodType' => $p->blood_type,
             'status' => $p->status,
             'createdAt' => Validation::iso($p->created_at),
@@ -362,6 +363,26 @@ class RequestsController
             $existing = DB::table('pledges')->where('post_id', $row->id)->where('donor_id', $user->id)->first();
             if ($existing && $existing->status !== 'cancelled') {
                 throw ApiException::conflict('already pledged');
+            }
+            // Anti-harvesting caps: a genuine donor never needs more than
+            // 10 simultaneous active pledges or 20 new pledges a day, but
+            // bulk phone-number collection hits both quickly.
+            $active = DB::table('pledges')
+                ->where('donor_id', $user->id)
+                ->where('status', 'on_the_way')
+                ->where('post_id', '<>', $row->id)
+                ->count();
+            if ($active >= 10) {
+                throw new ApiException('too many active pledges', 429);
+            }
+            if (!$existing) {
+                $today = DB::table('pledges')
+                    ->where('donor_id', $user->id)
+                    ->where('created_at', '>=', now()->startOfDay())
+                    ->count();
+                if ($today >= 20) {
+                    throw new ApiException('too many pledges today', 429);
+                }
             }
             if ($existing) {
                 DB::table('pledges')->where('post_id', $row->id)->where('donor_id', $user->id)->update([
