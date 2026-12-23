@@ -73,6 +73,7 @@ class Messages
         'missing token' => ['code' => 'missing_token', 'ar' => 'سجّل دخول الأول', 'en' => 'Please sign in first'],
         'name is required' => ['code' => 'name_required', 'ar' => 'اكتب الاسم', 'en' => 'Name is required'],
         'no active pledge' => ['code' => 'no_active_pledge', 'ar' => 'مفيش تعهد شغال على الطلب ده', 'en' => 'There is no active pledge on this request'],
+        'not available to donate' => ['code' => 'not_available', 'ar' => 'انت قافل إتاحتك للتبرع من الملف الشخصي، فعّلها الأول', 'en' => 'You are marked unavailable to donate, turn availability on in your profile first'],
         'not your post' => ['code' => 'not_your_post', 'ar' => 'المنشور ده مش بتاعك', 'en' => 'This post is not yours'],
         'not your request' => ['code' => 'not_your_request', 'ar' => 'الطلب ده مش بتاعك', 'en' => 'This request is not yours'],
         'nothing to update' => ['code' => 'nothing_to_update', 'ar' => 'مفيش حاجة تتعدّل', 'en' => 'There is nothing to update'],

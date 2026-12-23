@@ -142,6 +142,12 @@ class NotificationsService
                     ? ($p['actorName'] ?? '') . ' سجّل بنفسه إنه تبرّع لطلبك (' . ($p['bloodType'] ?? '') . '). ده إقرار منه ومش متحقق منه.'
                     : ($p['actorName'] ?? '') . ' reported that they donated for your request (' . ($p['bloodType'] ?? '') . '). This is self-reported and not verified.',
             ],
+            'pledge_cancelled' => [
+                'title' => $ar ? 'متبرع لغى تعهده' : 'A donor cancelled their pledge',
+                'body' => $ar
+                    ? ($p['actorName'] ?? '') . ' لغى تعهده على طلبك (' . ($p['bloodType'] ?? '') . ' · ' . ($p['hospitalName'] ?? '') . ').'
+                    : ($p['actorName'] ?? '') . ' cancelled their pledge on your request (' . ($p['bloodType'] ?? '') . ' · ' . ($p['hospitalName'] ?? '') . ').',
+            ],
             'request_fulfilled' => [
                 'title' => $ar ? 'الطلب اتقفل' : 'Request closed',
                 'body' => $ar

@@ -358,6 +358,9 @@ class RequestsController
         if (Serializers::effectiveStatus($row) !== 'open') {
             throw ApiException::conflict('request is not open');
         }
+        if (empty($user->is_available)) {
+            throw ApiException::conflict('not available to donate');
+        }
 
         DB::transaction(function () use ($row, $user) {
             $existing = DB::table('pledges')->where('post_id', $row->id)->where('donor_id', $user->id)->first();
@@ -438,15 +441,61 @@ class RequestsController
             $update['show_in_ticker'] = $showInTicker;
         }
 
-        $changed = DB::table('pledges')
-            ->where('post_id', $row->id)
-            ->where('donor_id', $user->id)
-            ->where('status', 'on_the_way')
-            ->update($update);
+        $fulfilledNow = false;
+        $otherDonorIds = [];
+        DB::transaction(function () use ($row, $user, $status, $update, &$fulfilledNow, &$otherDonorIds) {
+            $changed = DB::table('pledges')
+                ->where('post_id', $row->id)
+                ->where('donor_id', $user->id)
+                ->where('status', 'on_the_way')
+                ->update($update);
 
-        if (!$changed) {
-            throw ApiException::conflict('no active pledge');
-        }
+            if (!$changed) {
+                throw ApiException::conflict('no active pledge');
+            }
+
+            if ($status !== 'donated') {
+                return;
+            }
+
+            // One reported donation = one bag. Cap at what the request
+            // needs; reaching it closes the request and frees the other
+            // pledged donors instead of leaving them hanging.
+            $post = DB::table('posts')->where('id', $row->id)->lockForUpdate()->first();
+            $needed = (int) ($post->bags_needed ?? 0);
+            $collected = (int) $post->bags_collected + 1;
+            if ($needed > 0) {
+                $collected = min($collected, $needed);
+            }
+            $postUpdate = ['bags_collected' => $collected, 'updated_at' => now()];
+            if ($needed > 0 && $collected >= $needed && $post->status === 'open') {
+                $postUpdate['status'] = 'fulfilled';
+                $fulfilledNow = true;
+            }
+            DB::table('posts')->where('id', $row->id)->update($postUpdate);
+
+            if ($fulfilledNow) {
+                $otherDonorIds = DB::table('pledges')
+                    ->where('post_id', $row->id)
+                    ->where('status', 'on_the_way')
+                    ->pluck('donor_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->all();
+                DB::table('pledges')
+                    ->where('post_id', $row->id)
+                    ->where('status', 'on_the_way')
+                    ->update(['status' => 'cancelled', 'updated_at' => now()]);
+            }
+
+            // The donor's own record: count it, stamp it, and pause their
+            // availability until they turn it back on in the profile.
+            DB::table('users')->where('id', $user->id)->update([
+                'donations_count' => DB::raw('donations_count + 1'),
+                'last_donation_at' => now(),
+                'is_available' => false,
+                'updated_at' => now(),
+            ]);
+        });
 
         if ($status === 'donated') {
             $params = [
@@ -462,7 +511,37 @@ class RequestsController
                 'title' => $ar['title'],
                 'body' => $ar['body'],
             ]);
+            if ($fulfilledNow && !empty($otherDonorIds)) {
+                $params = [
+                    'key' => 'request_fulfilled',
+                    'bloodType' => $row->blood_type,
+                    'hospitalName' => $row->hospital_name,
+                ];
+                $ar = $this->notifications->render($params, 'ar');
+                $this->notifications->notify($otherDonorIds, [
+                    'type' => 'request_status',
+                    'postId' => (int) $row->id,
+                    'params' => $params,
+                    'title' => $ar['title'],
+                    'body' => $ar['body'],
+                ]);
+            }
             $this->ticker->invalidate();
+        } else {
+            $params = [
+                'key' => 'pledge_cancelled',
+                'actorName' => $user->name,
+                'bloodType' => $row->blood_type,
+                'hospitalName' => $row->hospital_name,
+            ];
+            $ar = $this->notifications->render($params, 'ar');
+            $this->notifications->notify([(int) $row->author_id], [
+                'type' => 'pledge_cancelled',
+                'postId' => (int) $row->id,
+                'params' => $params,
+                'title' => $ar['title'],
+                'body' => $ar['body'],
+            ]);
         }
 
         return response()->json($this->getOne((int) $row->id, (int) $user->id));
