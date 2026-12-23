@@ -78,7 +78,8 @@ class AdminController
     public function stats()
     {
         return response()->json([
-            'users' => (int) DB::table('users')->count(),
+            'users' => (int) DB::table('users')->where('is_guest', false)->count(),
+            'guests' => (int) DB::table('users')->where('is_guest', true)->count(),
             'open' => (int) DB::table('posts')->where('type', 'blood_request')->where('status', 'open')->count(),
             'fulfilled' => (int) DB::table('posts')->where('type', 'blood_request')->where('status', 'fulfilled')->count(),
             'posts' => (int) DB::table('posts')->where('type', 'normal')->count(),
@@ -483,7 +484,7 @@ class AdminController
         $govId = $request->query('governorateId');
 
         if ($kind === 'users') {
-            $base = DB::table('users');
+            $base = DB::table('users')->where('is_guest', false);
             if ($search !== '') {
                 $like = '%' . $search . '%';
                 $base->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('phone', 'like', $like));

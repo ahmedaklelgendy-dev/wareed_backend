@@ -17,11 +17,13 @@ class Serializers
         return array_merge([
             'id' => (int) $u->id,
             'name' => $u->name,
-            'phone' => $u->phone,
+            // Never expose a guest's synthetic phone identifier.
+            'phone' => !empty($u->is_guest) ? '' : $u->phone,
             'bloodType' => $u->blood_type,
             'governorateId' => $u->governorate_id,
             'districtId' => $u->district_id,
         ], $locations->describe($u->governorate_id, $u->district_id), [
+            'isGuest' => (bool) ($u->is_guest ?? false),
             'isAvailable' => (bool) $u->is_available,
             'notificationsEnabled' => (bool) $u->notifications_enabled,
             'lastDonationAt' => Validation::iso($u->last_donation_at ?? null),

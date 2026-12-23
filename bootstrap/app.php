@@ -4,6 +4,7 @@ use App\Http\Middleware\JwtAuthenticate;
 use App\Http\Middleware\RateLimitAction;
 use App\Http\Middleware\RateLimitAuth;
 use App\Http\Middleware\RequireAdmin;
+use App\Http\Middleware\RequireRegistered;
 use App\Support\ApiException;
 use App\Support\Messages;
 use Illuminate\Foundation\Application;
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->alias([
             'jwt.auth' => JwtAuthenticate::class,
+            'registered.only' => RequireRegistered::class,
             'admin.only' => RequireAdmin::class,
             'rate.auth' => RateLimitAuth::class,
             'rate.action' => RateLimitAction::class,

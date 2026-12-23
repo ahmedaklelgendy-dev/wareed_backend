@@ -38,6 +38,7 @@ class Messages
         'districtId is required' => ['code' => 'district_required', 'ar' => 'اختار المركز أو الحي', 'en' => 'Choose a district'],
         'districtId does not belong to governorateId' => ['code' => 'district_mismatch', 'ar' => 'المركز مش تابع للمحافظة اللي اخترتها', 'en' => 'The district does not belong to the chosen governorate'],
         'governorateId is required' => ['code' => 'governorate_required', 'ar' => 'اختار المحافظة', 'en' => 'Choose a governorate'],
+        'guest account: register to continue' => ['code' => 'guest_not_allowed', 'ar' => 'انت داخل كزائر، سجّل حساب عشان تكمل', 'en' => 'You are browsing as a guest, register to continue'],
         'hospital is not in this governorate' => ['code' => 'hospital_governorate', 'ar' => 'المستشفى دي مش في المحافظة اللي اخترتها', 'en' => 'This hospital is not in the chosen governorate'],
         'hospitalName or hospitalId is required' => ['code' => 'hospital_required', 'ar' => 'اكتب اسم المستشفى أو اختارها من القايمة', 'en' => 'Enter a hospital name or pick one from the list'],
         'invalid JSON' => ['code' => 'invalid_json', 'ar' => 'البيانات المبعوتة مش صالحة', 'en' => 'The request body is not valid JSON'],

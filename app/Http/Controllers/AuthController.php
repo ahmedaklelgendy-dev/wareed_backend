@@ -93,6 +93,39 @@ class AuthController
         ]);
     }
 
+    /**
+     * Anonymous guest session: creates a throwaway guest account and
+     * returns the same token/user shape as login, so the app can browse
+     * with a Bearer token. Guests are read-only: the registered.only
+     * middleware rejects their write actions. The synthetic phone can
+     * never be used to log in (it fails phone normalization) and the
+     * password is random and unknown to anyone.
+     */
+    public function guest(Request $request)
+    {
+        $id = DB::table('users')->insertGetId([
+            'name' => 'زائر',
+            'phone' => 'guest_' . bin2hex(random_bytes(16)),
+            'password_hash' => $this->security->hashPassword(bin2hex(random_bytes(32))),
+            'token_version' => 0,
+            'blood_type' => '',
+            'governorate_id' => null,
+            'district_id' => null,
+            'is_available' => false,
+            'notifications_enabled' => false,
+            'donations_count' => 0,
+            'is_guest' => true,
+            'created_at' => now(),
+        ]);
+
+        $user = DB::table('users')->where('id', $id)->first();
+        return response()->json([
+            'token' => $this->security->signToken((int) $user->id, (int) $user->token_version),
+            'refreshToken' => $this->security->signRefreshToken((int) $user->id, (int) $user->token_version),
+            'user' => Serializers::publicUser($user, $this->locations),
+        ], 201);
+    }
+
     public function refresh(Request $request)
     {
         $refreshToken = is_string($request->input('refreshToken')) ? trim($request->input('refreshToken')) : '';

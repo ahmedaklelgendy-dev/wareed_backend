@@ -32,6 +32,7 @@ Route::get('/content/{slug}', [ContentController::class, 'show']);
 Route::middleware('rate.auth')->group(function () {
     Route::post('/auth/register', [AuthController::class, 'register']);
     Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/guest', [AuthController::class, 'guest']);
     Route::post('/auth/refresh', [AuthController::class, 'refresh']);
     Route::post('/auth/forgot-password', [AuthController::class, 'forgot']);
     Route::post('/auth/reset-password', [AuthController::class, 'reset']);
@@ -41,55 +42,55 @@ Route::middleware('rate.auth')->group(function () {
 Route::middleware('jwt.auth')->group(function () {
     Route::get('/home', [MetaController::class, 'home']);
 
-    // Profile & FCM
-    Route::patch('/fcm-token', [ProfileController::class, 'updateFcmToken']);
+    // Profile & FCM (guests may read their profile; writes need a real account)
+    Route::patch('/fcm-token', [ProfileController::class, 'updateFcmToken'])->middleware('registered.only');
     Route::get('/profile', [ProfileController::class, 'show']);
-    Route::patch('/profile', [ProfileController::class, 'update']);
-    Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->middleware('rate.action:upload,10,60');
-    Route::delete('/profile/avatar', [ProfileController::class, 'removeAvatar']);
-    Route::post('/profile/change-password', [ProfileController::class, 'changePassword']);
+    Route::patch('/profile', [ProfileController::class, 'update'])->middleware('registered.only');
+    Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->middleware(['registered.only', 'rate.action:upload,10,60']);
+    Route::delete('/profile/avatar', [ProfileController::class, 'removeAvatar'])->middleware('registered.only');
+    Route::post('/profile/change-password', [ProfileController::class, 'changePassword'])->middleware('registered.only');
     Route::get('/profile/donations', [ProfileController::class, 'donations']);
-    Route::delete('/profile', [ProfileController::class, 'destroy']);
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->middleware('registered.only');
 
     // Hospitals
     Route::get('/hospitals', [HospitalsController::class, 'index']);
 
     // Blood requests & pledges
     Route::get('/pledges/mine', [RequestsController::class, 'myPledges']);
-    Route::post('/requests', [RequestsController::class, 'store'])->middleware('rate.action:request-create,5,60');
+    Route::post('/requests', [RequestsController::class, 'store'])->middleware(['registered.only', 'rate.action:request-create,5,60']);
     Route::get('/requests', [RequestsController::class, 'index']);
     Route::get('/requests/mine', [RequestsController::class, 'mine']);
     Route::get('/requests/{id}', [RequestsController::class, 'show']);
-    Route::patch('/requests/{id}', [RequestsController::class, 'update']);
-    Route::delete('/requests/{id}', [RequestsController::class, 'destroy']);
+    Route::patch('/requests/{id}', [RequestsController::class, 'update'])->middleware('registered.only');
+    Route::delete('/requests/{id}', [RequestsController::class, 'destroy'])->middleware('registered.only');
     Route::get('/requests/{id}/pledges', [RequestsController::class, 'pledges']);
-    Route::post('/requests/{id}/pledge', [RequestsController::class, 'pledge'])->middleware('rate.action:pledge,30,60');
-    Route::patch('/requests/{id}/pledge', [RequestsController::class, 'changePledge'])->middleware('rate.action:pledge-change,30,60');
+    Route::post('/requests/{id}/pledge', [RequestsController::class, 'pledge'])->middleware(['registered.only', 'rate.action:pledge,30,60']);
+    Route::patch('/requests/{id}/pledge', [RequestsController::class, 'changePledge'])->middleware(['registered.only', 'rate.action:pledge-change,30,60']);
 
     // Community posts & reactions
-    Route::post('/posts', [PostsController::class, 'store'])->middleware('rate.action:post-create,10,60');
+    Route::post('/posts', [PostsController::class, 'store'])->middleware(['registered.only', 'rate.action:post-create,10,60']);
     Route::get('/posts', [PostsController::class, 'index']);
     Route::get('/posts/{id}', [PostsController::class, 'show']);
-    Route::patch('/posts/{id}', [PostsController::class, 'update']);
-    Route::delete('/posts/{id}', [PostsController::class, 'destroy']);
-    Route::put('/posts/{id}/reaction', [PostsController::class, 'react']);
+    Route::patch('/posts/{id}', [PostsController::class, 'update'])->middleware('registered.only');
+    Route::delete('/posts/{id}', [PostsController::class, 'destroy'])->middleware('registered.only');
+    Route::put('/posts/{id}/reaction', [PostsController::class, 'react'])->middleware('registered.only');
 
     // Reports
-    Route::post('/posts/{id}/report', [ReportsController::class, 'store'])->middleware('rate.action:report,20,60');
-    Route::post('/requests/{id}/report', [ReportsController::class, 'store'])->middleware('rate.action:report,20,60');
+    Route::post('/posts/{id}/report', [ReportsController::class, 'store'])->middleware(['registered.only', 'rate.action:report,20,60']);
+    Route::post('/requests/{id}/report', [ReportsController::class, 'store'])->middleware(['registered.only', 'rate.action:report,20,60']);
 
     // Notifications
     Route::get('/notifications', [NotificationsController::class, 'index']);
-    Route::post('/notifications/read', [NotificationsController::class, 'markRead']);
+    Route::post('/notifications/read', [NotificationsController::class, 'markRead'])->middleware('registered.only');
 
     // Donations & ticker
     Route::get('/donations', [DonationsController::class, 'index']);
     Route::get('/donations/recent-ticker', [DonationsController::class, 'ticker']);
     Route::get('/donations/{id}', [DonationsController::class, 'show']);
-    Route::post('/donations/{id}/receipt', [DonationsController::class, 'addReceipt'])->middleware('rate.action:upload,10,60');
+    Route::post('/donations/{id}/receipt', [DonationsController::class, 'addReceipt'])->middleware(['registered.only', 'rate.action:upload,10,60']);
 
     // Contact
-    Route::post('/contact', [ContactController::class, 'store'])->middleware('rate.action:contact,5,60');
+    Route::post('/contact', [ContactController::class, 'store'])->middleware(['registered.only', 'rate.action:contact,5,60']);
     Route::get('/contact/mine', [ContactController::class, 'mine']);
 });
 
