@@ -508,11 +508,12 @@ class RequestsController
 
             // The donor's own record: count it, stamp it, and pause their
             // availability until they turn it back on in the profile.
+            // NB: users has no updated_at column (see core migration);
+            // writing it here made every donated confirmation fail.
             DB::table('users')->where('id', $user->id)->update([
                 'donations_count' => DB::raw('donations_count + 1'),
                 'last_donation_at' => now(),
                 'is_available' => false,
-                'updated_at' => now(),
             ]);
         });
 
