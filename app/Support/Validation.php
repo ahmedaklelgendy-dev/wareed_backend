@@ -12,6 +12,7 @@ class Validation
     public const REPORT_REASONS = ['spam', 'fake', 'abusive', 'sensitive_info', 'other'];
     public const MAX_NOTIFY_RECIPIENTS = 1000;
     public const SMS_PER_PHONE_PER_HOUR = 3;
+    public const EMAIL_OTP_PER_HOUR = 3;
 
     /** Days a donor must wait between donations (matches the app cycle). */
     public const DONATION_COOLDOWN_DAYS = 60;
@@ -65,6 +66,22 @@ class Validation
             return $digits;
         }
         return null;
+    }
+
+    /**
+     * Normalized (trimmed, lower-cased) email, or null when invalid.
+     * Capped at 191 chars to match the users.email unique column.
+     */
+    public static function normalizeEmail(mixed $raw): ?string
+    {
+        if (!is_string($raw)) {
+            return null;
+        }
+        $email = strtolower(trim($raw));
+        if ($email === '' || strlen($email) > 191 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            return null;
+        }
+        return $email;
     }
 
     public static function parseId(mixed $raw): int

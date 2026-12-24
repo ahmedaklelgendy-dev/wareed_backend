@@ -12,9 +12,14 @@ class Serializers
         return ($source && stripos($source, 'openstreetmap') !== false) ? 'openstreetmap' : null;
     }
 
-    public static function publicUser(object $u, LocationsService $locations): array
+    /**
+     * User shape shown to OTHER users (pledges, posts, ticker, ...).
+     * Never includes email. Use ownUser() for the authenticated
+     * user's own profile/auth responses.
+     */
+    public static function publicUser(object $u, LocationsService $locations, bool $includeEmail = false): array
     {
-        return array_merge([
+        $out = array_merge([
             'id' => (int) $u->id,
             'name' => $u->name,
             // Never expose a guest's synthetic phone identifier.
@@ -33,6 +38,16 @@ class Serializers
             'avatarUrl' => $u->avatar_url ?? null,
             'createdAt' => Validation::iso($u->created_at ?? null),
         ]);
+        if ($includeEmail) {
+            $out['email'] = $u->email ?? null;
+        }
+        return $out;
+    }
+
+    /** Own profile / auth response: publicUser plus the user's email. */
+    public static function ownUser(object $u, LocationsService $locations): array
+    {
+        return self::publicUser($u, $locations, true);
     }
 
     public static function effectiveStatus(object $p): string

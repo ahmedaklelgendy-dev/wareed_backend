@@ -121,6 +121,8 @@ class Messages
         'invalid ticker source' => ['code' => 'invalid_ticker_source', 'ar' => 'مصدر شريط المتبرعين مش صالح', 'en' => 'Invalid ticker source'],
         'invalid ticker period' => ['code' => 'invalid_ticker_period', 'ar' => 'الفترة الزمنية لشريط المتبرعين مش صالحة', 'en' => 'Invalid ticker period'],
         'invalid email' => ['code' => 'invalid_email', 'ar' => 'البريد الإلكتروني غير صحيح', 'en' => 'Invalid email'],
+        'email is required' => ['code' => 'email_required', 'ar' => 'اكتب البريد الإلكتروني', 'en' => 'Email is required'],
+        'email already registered' => ['code' => 'email_taken', 'ar' => 'البريد الإلكتروني ده متسجل قبل كده', 'en' => 'This email is already registered'],
         'invalid contact message' => ['code' => 'invalid_contact_message', 'ar' => 'نص الرسالة غير صحيح', 'en' => 'Invalid contact message'],
         'invalid reply' => ['code' => 'invalid_reply', 'ar' => 'نص الرد غير صحيح', 'en' => 'Invalid reply'],
         'contact message not found' => ['code' => 'contact_message_not_found', 'ar' => 'رسالة التواصل غير موجودة', 'en' => 'Contact message not found'],

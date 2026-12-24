@@ -12,6 +12,7 @@ use App\Support\Serializers;
 use App\Support\Validation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class ProfileController
 {
@@ -26,7 +27,7 @@ class ProfileController
     {
         $user = $request->attributes->get('auth_user');
         return response()->json(array_merge(
-            Serializers::publicUser($user, $this->locations),
+            Serializers::ownUser($user, $this->locations),
             ['unreadNotifications' => $this->notifications->unread((int) $user->id)]
         ));
     }
@@ -49,6 +50,14 @@ class ProfileController
                 throw ApiException::validation('invalid phone number');
             }
             $data['phone'] = $phone;
+        }
+        if (array_key_exists('email', $body)) {
+            // Also lets pre-email accounts add one so forgot-password works.
+            $email = Validation::normalizeEmail($body['email']);
+            if (!$email) {
+                throw ApiException::validation('invalid email');
+            }
+            $data['email'] = $email;
         }
         if (array_key_exists('bloodType', $body)) {
             if (!is_string($body['bloodType']) || !in_array($body['bloodType'], Validation::BLOOD_TYPES, true)) {
@@ -91,10 +100,23 @@ class ProfileController
         if (isset($data['phone']) && DB::table('users')->where('phone', $data['phone'])->where('id', '<>', $user->id)->exists()) {
             throw ApiException::conflict('phone already registered');
         }
+        if (isset($data['email']) && DB::table('users')->where('email', $data['email'])->where('id', '<>', $user->id)->exists()) {
+            throw ApiException::conflict('email already registered');
+        }
 
-        DB::table('users')->where('id', $user->id)->update($data);
+        try {
+            DB::table('users')->where('id', $user->id)->update($data);
+        } catch (\Illuminate\Database\QueryException $e) {
+            if (isset($data['email']) && DB::table('users')->where('email', $data['email'])->where('id', '<>', $user->id)->exists()) {
+                throw ApiException::conflict('email already registered');
+            }
+            if (isset($data['phone']) && DB::table('users')->where('phone', $data['phone'])->where('id', '<>', $user->id)->exists()) {
+                throw ApiException::conflict('phone already registered');
+            }
+            throw $e;
+        }
         $updated = DB::table('users')->where('id', $user->id)->first();
-        return response()->json(Serializers::publicUser($updated, $this->locations));
+        return response()->json(Serializers::ownUser($updated, $this->locations));
     }
 
     public function updateFcmToken(Request $request)
@@ -114,7 +136,7 @@ class ProfileController
         });
 
         $updated = DB::table('users')->where('id', $user->id)->first();
-        return response()->json(Serializers::publicUser($updated, $this->locations));
+        return response()->json(Serializers::ownUser($updated, $this->locations));
     }
 
     public function updateAvatar(Request $request)
@@ -127,7 +149,7 @@ class ProfileController
         $saved = $this->upload->save($dataUrl);
         DB::table('users')->where('id', $user->id)->update(['avatar_url' => $saved['url']]);
         $updated = DB::table('users')->where('id', $user->id)->first();
-        return response()->json(Serializers::publicUser($updated, $this->locations));
+        return response()->json(Serializers::ownUser($updated, $this->locations));
     }
 
     public function removeAvatar(Request $request)
@@ -135,7 +157,7 @@ class ProfileController
         $user = $request->attributes->get('auth_user');
         DB::table('users')->where('id', $user->id)->update(['avatar_url' => null]);
         $updated = DB::table('users')->where('id', $user->id)->first();
-        return response()->json(Serializers::publicUser($updated, $this->locations));
+        return response()->json(Serializers::ownUser($updated, $this->locations));
     }
 
     public function changePassword(Request $request)
@@ -163,6 +185,10 @@ class ProfileController
                 return false;
             }
             DB::table('password_resets')->where('user_id', $user->id)->update(['used' => true]);
+            if (!empty($user->email) && Schema::hasTable('password_reset_otps')) {
+                DB::table('password_reset_otps')->where('email', $user->email)->whereNull('used_at')
+                    ->update(['used_at' => now(), 'updated_at' => now()]);
+            }
             return true;
         });
 
@@ -221,6 +247,12 @@ class ProfileController
             DB::table('pledges')->where('donor_id', $userId)->delete();
             DB::table('post_reactions')->where('user_id', $userId)->delete();
             DB::table('password_resets')->where('user_id', $userId)->delete();
+            if (Schema::hasTable('password_reset_otps') && Schema::hasColumn('users', 'email')) {
+                $email = DB::table('users')->where('id', $userId)->value('email');
+                if ($email) {
+                    DB::table('password_reset_otps')->where('email', $email)->delete();
+                }
+            }
 
             $ownedPostIds = DB::table('posts')->where('author_id', $userId)->pluck('id')->all();
             if (!empty($ownedPostIds)) {

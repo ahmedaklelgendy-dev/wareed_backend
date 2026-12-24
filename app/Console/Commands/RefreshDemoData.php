@@ -110,6 +110,10 @@ class RefreshDemoData extends Command
         if (Schema::hasTable('donation_receipts') && !empty($userIds)) {
             DB::table('donation_receipts')->whereIn('user_id', $userIds)->delete();
         }
+        if (Schema::hasTable('password_reset_otps')) {
+            $demoEmails = array_map(fn ($i) => 'demo' . $i . '@example.com', range(1, count(self::DEMO_PHONES)));
+            DB::table('password_reset_otps')->whereIn('email', $demoEmails)->delete();
+        }
         if (!empty($userIds)) {
             DB::table('users')->whereIn('id', $userIds)->delete();
         }
@@ -119,6 +123,7 @@ class RefreshDemoData extends Command
     {
         $pw = app(SecurityService::class)->hashPassword('12345678');
         $hasDonatedAt = Schema::hasColumn('pledges', 'donated_at');
+        $hasEmail = Schema::hasColumn('users', 'email');
         $demoUsers = [
             ['أحمد ياسر', '01012345678', 'O+', 'EG01', 'EG0126', 4, 75],
             ['سارة محمود', '01123456789', 'A+', 'EG01', 'EG0104', 2, 90],
@@ -135,7 +140,7 @@ class RefreshDemoData extends Command
         ];
         $u = [];
         foreach ($demoUsers as $i => [$name, $phone, $blood, $gov, $district, $count, $lastDays]) {
-            $u[] = DB::table('users')->insertGetId([
+            $row = [
                 'name' => $name, 'phone' => $phone, 'password_hash' => $pw,
                 'token_version' => 0, 'blood_type' => $blood,
                 'governorate_id' => $gov, 'district_id' => $district,
@@ -143,7 +148,11 @@ class RefreshDemoData extends Command
                 'donations_count' => $count,
                 'last_donation_at' => $lastDays === null ? null : now()->subDays($lastDays),
                 'created_at' => now()->subDays(30 - $i),
-            ]);
+            ];
+            if ($hasEmail) {
+                $row['email'] = 'demo' . ($i + 1) . '@example.com';
+            }
+            $u[] = DB::table('users')->insertGetId($row);
         }
         $hospital = fn (string $gov, int $skip = 0) => DB::table('hospitals')
             ->where('governorate_id', $gov)->skip($skip)->first();
