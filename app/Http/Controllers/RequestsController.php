@@ -333,6 +333,7 @@ class RequestsController
             'status' => $p->status,
             'createdAt' => Validation::iso($p->created_at),
             'updatedAt' => Validation::iso($p->updated_at),
+            'donatedAt' => Validation::iso($p->donated_at ?? null), 
         ])->all();
 
         if (!Pagination::wantsPage($request)) {
@@ -358,6 +359,9 @@ class RequestsController
         if (Serializers::effectiveStatus($row) !== 'open') {
             throw ApiException::conflict('request is not open');
         }
+        // Cooldown is advisory: after donating the donor is set
+        // unavailable, but turning availability back on early is their
+        // own responsibility (the app warns them first).
         if (empty($user->is_available)) {
             throw ApiException::conflict('not available to donate');
         }
@@ -436,14 +440,19 @@ class RequestsController
             throw ApiException::validation('invalid showInTicker');
         }
 
-        $update = ['status' => $status, 'updated_at' => now()];
+        $update = [
+            'status' => $status,
+            'updated_at' => now(),
+            'donated_at' => $status === 'donated' ? now() : null,
+        ];
         if ($showInTicker !== null) {
             $update['show_in_ticker'] = $showInTicker;
         }
 
         $fulfilledNow = false;
         $otherDonorIds = [];
-        DB::transaction(function () use ($row, $user, $status, $update, &$fulfilledNow, &$otherDonorIds) {
+        $alreadyDone = false;
+        DB::transaction(function () use ($row, $user, $status, $update, &$fulfilledNow, &$otherDonorIds, &$alreadyDone) {
             $changed = DB::table('pledges')
                 ->where('post_id', $row->id)
                 ->where('donor_id', $user->id)
@@ -451,8 +460,18 @@ class RequestsController
                 ->update($update);
 
             if (!$changed) {
+                // Idempotent: repeating the same final state (double tap,
+                // retry) is a success, not an error.
+                $existing = DB::table('pledges')
+                    ->where('post_id', $row->id)
+                    ->where('donor_id', $user->id)
+                    ->first();
+                if ($existing && $existing->status === $status) {
+                    $alreadyDone = true;
+                    return;
+                }
                 throw ApiException::conflict('no active pledge');
-            }
+            } 
 
             if ($status !== 'donated') {
                 return;
@@ -497,9 +516,13 @@ class RequestsController
             ]);
         });
 
+        if ($alreadyDone) {
+            return response()->json($this->getOne((int) $row->id, (int) $user->id));
+        }
+
         if ($status === 'donated') {
             $params = [
-                'key' => 'pledge_update',
+                'key' => 'pledge_update', 
                 'actorName' => $user->name,
                 'bloodType' => $row->blood_type,
             ];
@@ -726,15 +749,20 @@ class RequestsController
 
         $counts = [];
         $myPledgeMap = [];
+        $myPledgeDates = [];
         foreach ($pledges as $pl) {
             $pid = (int) $pl->post_id;
             $counts[$pid][$pl->status] = ($counts[$pid][$pl->status] ?? 0) + 1;
             if ((int) $pl->donor_id === $viewerId) {
                 $myPledgeMap[$pid] = $pl->status;
+                $myPledgeDates[$pid] = [
+                    'pledgedAt' => $pl->created_at ?? null,
+                    'donatedAt' => $pl->donated_at ?? null,
+                ];
             }
         }
 
-        return array_map(function ($row) use ($authors, $counts, $myPledgeMap, $hospitals, $viewerId) {
+        return array_map(function ($row) use ($authors, $counts, $myPledgeMap, $myPledgeDates, $hospitals, $viewerId) {
             $row->author_name = $authors[$row->author_id] ?? '';
             $hosp = $row->hospital_id ? $hospitals->get($row->hospital_id) : null;
             return Serializers::requestOut(
@@ -743,7 +771,8 @@ class RequestsController
                 $counts,
                 $myPledgeMap[(int) $row->id] ?? null,
                 $hosp,
-                $this->locations
+                $this->locations,
+                $myPledgeDates[(int) $row->id] ?? null
             );
         }, $rows);
     }

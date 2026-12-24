@@ -27,6 +27,8 @@ class Serializers
             'isAvailable' => (bool) $u->is_available,
             'notificationsEnabled' => (bool) $u->notifications_enabled,
             'lastDonationAt' => Validation::iso($u->last_donation_at ?? null),
+            'nextDonationAt' => Validation::iso(Validation::nextDonationAt($u->last_donation_at ?? null)),
+            'donationCooldownDays' => Validation::DONATION_COOLDOWN_DAYS, 
             'donationsCount' => (int) $u->donations_count,
             'avatarUrl' => $u->avatar_url ?? null,
             'createdAt' => Validation::iso($u->created_at ?? null),
@@ -47,7 +49,8 @@ class Serializers
         array $counts,
         ?string $myPledge,
         ?object $hospital,
-        LocationsService $locations
+        LocationsService $locations,
+        ?array $myPledgeDates = null
     ): array {
         $isAuthor = (int) $p->author_id === $viewerId;
         $contactVisible = $isAuthor || ($myPledge !== null && in_array($myPledge, ['on_the_way', 'donated'], true));
@@ -99,6 +102,8 @@ class Serializers
             'contactVisible' => $contactVisible,
             'contactPhone' => $contactVisible ? $p->contact_phone : null,
             'myPledgeStatus' => $myPledge,
+            'myPledgedAt' => Validation::iso($myPledgeDates['pledgedAt'] ?? null),
+            'myDonatedAt' => Validation::iso($myPledgeDates['donatedAt'] ?? null), 
             'createdAt' => Validation::iso($p->created_at ?? null),
         ]);
     }

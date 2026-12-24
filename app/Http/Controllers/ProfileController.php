@@ -71,6 +71,8 @@ class ProfileController
             if (!is_bool($body['isAvailable'])) {
                 throw ApiException::validation('invalid isAvailable');
             }
+            // Turning availability on during the cooldown is allowed:
+            // the app warns the donor it is on their own responsibility.
             $data['is_available'] = $body['isAvailable'];
         }
         if (array_key_exists('notificationsEnabled', $body)) {

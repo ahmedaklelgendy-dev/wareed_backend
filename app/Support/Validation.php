@@ -13,6 +13,19 @@ class Validation
     public const MAX_NOTIFY_RECIPIENTS = 1000;
     public const SMS_PER_PHONE_PER_HOUR = 3;
 
+    /** Days a donor must wait between donations (matches the app cycle). */
+    public const DONATION_COOLDOWN_DAYS = 60;
+
+    /** When this user may donate again, or null if they already can. */
+    public static function nextDonationAt(mixed $lastDonationAt): ?Carbon
+    {
+        if ($lastDonationAt === null || $lastDonationAt === '') {
+            return null;
+        }
+        $next = Carbon::parse($lastDonationAt)->addDays(self::DONATION_COOLDOWN_DAYS);
+        return $next->isFuture() ? $next : null;
+    }
+
     public static function iso(mixed $value): ?string
     {
         if ($value === null || $value === '') {
